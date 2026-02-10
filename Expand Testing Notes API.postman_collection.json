@@ -1,0 +1,1161 @@
+{
+  "info": {
+    "_postman_id": "e6ef22f3-c0b5-4d3b-94f6-69fc2526a15f",
+    "name": "Expand Testing Notes API",
+    "description": "Notes API test collection. **Default baseUrl**: `https://practice.expandtesting.com/notes/api`. Override **baseUrl** in collection variables (or use a Postman Environment for dev/staging/prod). Run in order: Health Check → Register → Login →  Change Password → Create Note → Update Note → Delete Note. For CI: `newman run \"Expand Testing Notes API.postman_collection.json\"`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "48055230",
+    "_collection_link": "https://go.postman.co/collection/48055230-e6ef22f3-c0b5-4d3b-94f6-69fc2526a15f?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Health Check",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Health Check] Sending request to\", pm.collectionVariables.get(\"baseUrl\") || \"(baseUrl not set)\", \"/health-check\");\r",
+              "console.log(\"[Health Check] Verifying API is reachable and responding with 200 OK...\");\r",
+              "\r",
+              "if (!pm.collectionVariables.get(\"baseUrl\")) {\r",
+              "    console.warn(\"[Health Check] WARNING: baseUrl variable is not set!\");\r",
+              "}\r",
+              "\r",
+              "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let jsonData;\r",
+              "try {\r",
+              "    jsonData = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.expect.fail(\"Response is not valid JSON: \" + (pm.response.text() || \"(empty)\"));\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Status Code Test\r",
+              "// ===============================\r",
+              "pm.test(\"Status code is 200\", function () {\r",
+              "    pm.response.to.have.status(200);\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Response Structure Tests (only when JSON is valid)\r",
+              "// ===============================\r",
+              "if (jsonData) {\r",
+              "    pm.test(\"Response success is true\", function () {\r",
+              "        pm.expect(jsonData.success).to.eql(true);\r",
+              "    });\r",
+              "    pm.test(\"Response status is 200\", function () {\r",
+              "        pm.expect(jsonData.status).to.eql(200);\r",
+              "    });\r",
+              "    pm.test(\"Message is correct\", function () {\r",
+              "        pm.expect(jsonData.message).to.include(\"Running\");\r",
+              "    });\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Response Time Test\r",
+              "// ===============================\r",
+              "pm.test(\"Response time is less than \" + pm.collectionVariables.get(\"responseTimeLimitHealth\") + \"ms\", function () {\r",
+              "    pm.expect(pm.response.responseTime).to.be.below(parseInt(pm.collectionVariables.get(\"responseTimeLimitHealth\"), 10));\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Content-Type Header Test\r",
+              "// ===============================\r",
+              "pm.test(\"Content-Type is application/json\", function () {\r",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Custom Performance Tracking\r",
+              "// ===============================\r",
+              "let startTime = pm.variables.get(\"requestStartTime\");\r",
+              "let endTime = new Date().getTime();\r",
+              "\r",
+              "if (startTime) {\r",
+              "    let totalTime = endTime - startTime;\r",
+              "    console.log(\"[Health Check] Total execution time:\", totalTime, \"ms\");\r",
+              "}\r",
+              "\r",
+              "if (jsonData && jsonData.success) {\r",
+              "    console.log(\"[Health Check] SUCCESS - API is running. Response:\", jsonData.message);\r",
+              "} else if (jsonData) {\r",
+              "    console.log(\"[Health Check] Response received but success was false:\", jsonData);\r",
+              "}\r",
+              "console.log(\"========================================\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/health-check",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health-check"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Register New User",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Register] Preparing to create a new user with random credentials...\");\r",
+              "\r",
+              "let random = Math.floor(Math.random() * 1000000);\r",
+              "let dynamicEmail = \"testuser\" + random + \"@gmail.com\";\r",
+              "\r",
+              "// Password must be 6-30 characters (API validation)\r",
+              "let pwdLen = 6 + Math.floor(Math.random() * 25);\r",
+              "let chars = \"abcdefghijklmnopqrstuvwxyz0123456789\";\r",
+              "let userPassword = \"\";\r",
+              "for (let i = 0; i < pwdLen; i++) {\r",
+              "    userPassword += chars.charAt(Math.floor(Math.random() * chars.length));\r",
+              "}\r",
+              "\r",
+              "pm.collectionVariables.set(\"userName\", \"TestUser\" + random);\r",
+              "pm.collectionVariables.set(\"userEmail\", dynamicEmail);\r",
+              "pm.collectionVariables.set(\"userPassword\", userPassword);\r",
+              "\r",
+              "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+              "\r",
+              "console.log(\"[Register] Generated test data - Email:\", dynamicEmail, \"| Name: TestUser\" + random, \"| Password length:\", userPassword.length, \"(6-30 chars)\");\r",
+              "console.log(\"[Register] Sending POST to\", pm.collectionVariables.get(\"baseUrl\"), \"/users/register\");\r",
+              "\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let jsonData;\r",
+              "try {\r",
+              "    jsonData = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.expect.fail(\"Response is not valid JSON: \" + (pm.response.text() || \"(empty)\"));\r",
+              "}\r",
+              "\r",
+              "// ===================================\r",
+              "// Status Code Validation\r",
+              "// ===================================\r",
+              "pm.test(\"Status code is 201\", function () {\r",
+              "    pm.response.to.have.status(201);\r",
+              "});\r",
+              "\r",
+              "// ===================================\r",
+              "// Business Logic Validations (only when JSON is valid)\r",
+              "// ===================================\r",
+              "if (jsonData) {\r",
+              "    pm.test(\"Success flag is true\", function () {\r",
+              "        pm.expect(jsonData.success).to.eql(true);\r",
+              "    });\r",
+              "    pm.test(\"Status is 201\", function () {\r",
+              "        pm.expect(jsonData.status).to.eql(201);\r",
+              "    });\r",
+              "    pm.test(\"Message is correct\", function () {\r",
+              "        pm.expect(jsonData.message).to.include(\"created\");\r",
+              "    });\r",
+              "    pm.test(\"User ID exists\", function () {\r",
+              "        pm.expect(jsonData.data.id).to.not.be.undefined;\r",
+              "    });\r",
+              "    pm.test(\"Email matches request\", function () {\r",
+              "        pm.expect(jsonData.data.email).to.eql(pm.collectionVariables.get(\"userEmail\"));\r",
+              "    });\r",
+              "    if (jsonData.data && jsonData.data.id) {\r",
+              "        pm.collectionVariables.set(\"createdUserId\", jsonData.data.id);\r",
+              "        console.log(\"[Register] SUCCESS - User created. User ID saved:\", jsonData.data.id, \"| Email:\", jsonData.data.email);\r",
+              "    }\r",
+              "}\r",
+              "\r",
+              "// ===================================\r",
+              "// Performance Validation\r",
+              "// ===================================\r",
+              "pm.test(\"Response time < \" + pm.collectionVariables.get(\"responseTimeLimit\") + \"ms\", function () {\r",
+              "    pm.expect(pm.response.responseTime).to.be.below(parseInt(pm.collectionVariables.get(\"responseTimeLimit\"), 10));\r",
+              "});\r",
+              "\r",
+              "// ===================================\r",
+              "// Header Validation\r",
+              "// ===================================\r",
+              "pm.test(\"Content-Type is JSON\", function () {\r",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\"))\r",
+              "        .to.include(\"application/json\");\r",
+              "});\r",
+              "\r",
+              "// ===================================\r",
+              "// Custom Execution Time Tracking\r",
+              "// ===================================\r",
+              "let startTime = pm.variables.get(\"requestStartTime\");\r",
+              "if (startTime) {\r",
+              "    let totalTime = new Date().getTime() - startTime;\r",
+              "    console.log(\"[Register] Request completed in\", totalTime, \"ms\");\r",
+              "}\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "name",
+              "value": "{{userName}}",
+              "type": "text",
+              "uuid": "51fd2cd5-d377-4f90-84d4-dad70e3a6c12"
+            },
+            {
+              "key": "email",
+              "value": "{{userEmail}}",
+              "type": "text",
+              "uuid": "4228d557-e7dc-4a87-897e-2d19938e8aaa"
+            },
+            {
+              "key": "password",
+              "value": "{{userPassword}}",
+              "type": "text",
+              "uuid": "e672d401-6492-4416-8918-171255fbfc3a"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/users/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "register"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Login Existing User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let jsonData;\r",
+              "try {\r",
+              "    jsonData = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.expect.fail(\"Response is not valid JSON: \" + (pm.response.text() || \"(empty)\"));\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Status Code Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Status code is 200\", function () {\r",
+              "    pm.response.to.have.status(200);\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Success Flag & Response Structure (only when JSON is valid)\r",
+              "// ===============================\r",
+              "if (jsonData) {\r",
+              "    pm.test(\"Login success is true\", function () {\r",
+              "        pm.expect(jsonData.success).to.eql(true);\r",
+              "    });\r",
+              "    pm.test(\"Data object exists\", function () {\r",
+              "        pm.expect(jsonData.data).to.not.be.undefined;\r",
+              "    });\r",
+              "    pm.test(\"Token exists\", function () {\r",
+              "        pm.expect(jsonData.data.token).to.not.be.undefined;\r",
+              "    });\r",
+              "    if (jsonData.data && jsonData.data.token) {\r",
+              "        pm.collectionVariables.set(\"authToken\", jsonData.data.token);\r",
+              "        console.log(\"[Login] SUCCESS - Authentication successful. Auth token saved for protected endpoints.\");\r",
+              "    }\r",
+              "    if (!jsonData.success) {\r",
+              "        throw new Error(\"Login failed! Status: \" + jsonData.status + \", Message: \" + jsonData.message);\r",
+              "    }\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Performance Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Response time < \" + pm.collectionVariables.get(\"responseTimeLimit\") + \"ms\", function () {\r",
+              "    pm.expect(pm.response.responseTime).to.be.below(parseInt(pm.collectionVariables.get(\"responseTimeLimit\"), 10));\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Content-Type Header Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Content-Type is application/json\", function () {\r",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Custom Execution Time Tracking\r",
+              "// ===============================\r",
+              "let startTime = pm.variables.get(\"requestStartTime\");\r",
+              "if (startTime) {\r",
+              "    let totalTime = new Date().getTime() - startTime;\r",
+              "    console.log(\"[Login] Request completed in\", totalTime, \"ms\");\r",
+              "}\r",
+              "console.log(\"========================================\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Login] Authenticating with email/password from Register...\");\r",
+              "console.log(\"[Login] Email:\", pm.collectionVariables.get(\"userEmail\"));\r",
+              "\r",
+              "if (!pm.collectionVariables.get(\"userEmail\") || !pm.collectionVariables.get(\"userPassword\")) {\r",
+              "    console.warn(\"[Login] WARNING: userEmail or userPassword variable is missing! Run Register first.\");\r",
+              "}\r",
+              "\r",
+              "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+              "console.log(\"[Login] Sending POST to\", pm.collectionVariables.get(\"baseUrl\"), \"/users/login\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "email",
+              "value": "{{userEmail}}",
+              "type": "text",
+              "uuid": "02a329fb-349e-45f2-b499-638922b44f03"
+            },
+            {
+              "key": "password",
+              "value": "{{userPassword}}",
+              "type": "text",
+              "uuid": "f2b35932-070a-41bc-8fcd-7f849d121841"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/users/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "login"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Change User Password",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let jsonData;\r",
+              "try {\r",
+              "    jsonData = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.expect.fail(\"Response is not valid JSON: \" + (pm.response.text() || \"(empty)\"));\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Status Code Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Status code is 200\", function () {\r",
+              "    pm.response.to.have.status(200);\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Success Flag & Message (only when JSON is valid)\r",
+              "// ===============================\r",
+              "if (jsonData) {\r",
+              "    pm.test(\"Password update success is true\", function () {\r",
+              "        pm.expect(jsonData.success).to.eql(true);\r",
+              "    });\r",
+              "    pm.test(\"Message exists\", function () {\r",
+              "        pm.expect(jsonData.message).to.not.be.undefined;\r",
+              "    });\r",
+              "    if (jsonData.success) {\r",
+              "        pm.collectionVariables.set(\"userPassword\", pm.collectionVariables.get(\"newUserPassword\"));\r",
+              "        console.log(\"[Change Password] SUCCESS - Password updated. userPassword variable updated for next Login.\");\r",
+              "    } else {\r",
+              "        console.warn(\"Password change failed:\", jsonData.message);\r",
+              "    }\r",
+              "    if (!jsonData.success) {\r",
+              "        throw new Error(\"Password change failed: \" + jsonData.message);\r",
+              "    }\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Performance Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Response time < \" + pm.collectionVariables.get(\"responseTimeLimit\") + \"ms\", function () {\r",
+              "    pm.expect(pm.response.responseTime).to.be.below(parseInt(pm.collectionVariables.get(\"responseTimeLimit\"), 10));\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Content-Type Header Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Content-Type is application/json\", function () {\r",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Custom Execution Time Tracking\r",
+              "// ===============================\r",
+              "let startTime = pm.variables.get(\"requestStartTime\");\r",
+              "if (startTime) {\r",
+              "    let totalTime = new Date().getTime() - startTime;\r",
+              "    console.log(\"[Change Password] Request completed in\", totalTime, \"ms\");\r",
+              "}\r",
+              "console.log(\"========================================\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Change Password] Updating password with new random value...\");\r",
+              "console.log(\"[Change Password] Requires authToken from Login.\");\r",
+              "\r",
+              "if (!pm.collectionVariables.get(\"authToken\")) {\r",
+              "    console.warn(\"[Change Password] WARNING: authToken is missing! Run Login first.\");\r",
+              "}\r",
+              "\r",
+              "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+              "// New password must be 6-30 characters (API validation)\r",
+              "let pwdLen = 6 + Math.floor(Math.random() * 25);\r",
+              "let chars = \"abcdefghijklmnopqrstuvwxyz0123456789\";\r",
+              "let newUserPassword = \"\";\r",
+              "for (let i = 0; i < pwdLen; i++) {\r",
+              "    newUserPassword += chars.charAt(Math.floor(Math.random() * chars.length));\r",
+              "}\r",
+              "pm.collectionVariables.set(\"newUserPassword\", newUserPassword);\r",
+              "console.log(\"[Change Password] Generated new password (length\", pwdLen, \"). Sending POST to\", pm.collectionVariables.get(\"baseUrl\"), \"/users/change-password\");\r",
+              " \r",
+              "\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          },
+          {
+            "key": "x-auth-token",
+            "value": "{{authToken}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "currentPassword",
+              "value": "{{userPassword}}",
+              "type": "text",
+              "uuid": "860b3606-9b87-4802-9ca8-debf744b6641"
+            },
+            {
+              "key": "newPassword",
+              "value": "{{newUserPassword}}",
+              "type": "text",
+              "uuid": "6fc19703-a156-4c0c-b9fa-985411922cec"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/users/change-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "users",
+            "change-password"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Create User Note",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Create Note] Creating note with random title, description, category...\");\r",
+              "console.log(\"[Create Note] Requires authToken from Login.\");\r",
+              "\r",
+              "if (!pm.collectionVariables.get(\"authToken\")) {\r",
+              "    console.warn(\"[Create Note] WARNING: authToken is missing! Run Login first.\");\r",
+              "}\r",
+              "\r",
+              "let random = Math.floor(Math.random() * 10000);\r",
+              "let categories = [\"Home\", \"Work\", \"Personal\"];\r",
+              "let randomCategory = categories[Math.floor(Math.random() * categories.length)];\r",
+              "\r",
+              "pm.collectionVariables.set(\"noteTitle\", \"Note Title \" + random);\r",
+              "pm.collectionVariables.set(\"noteDescription\", \"Description \" + random);\r",
+              "pm.collectionVariables.set(\"noteCategory\", randomCategory);\r",
+              "\r",
+              "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+              "\r",
+              "console.log(\"[Create Note] Generated data - Title:\", pm.collectionVariables.get(\"noteTitle\"), \"| Category:\", pm.collectionVariables.get(\"noteCategory\"));\r",
+              "console.log(\"[Create Note] Sending POST to\", pm.collectionVariables.get(\"baseUrl\"), \"/notes\");\r"
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let jsonData;\r",
+              "try {\r",
+              "    jsonData = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.expect.fail(\"Response is not valid JSON: \" + (pm.response.text() || \"(empty)\"));\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Status Code Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Status code is 200\", function () {\r",
+              "    pm.response.to.have.status(200);\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Success Flag & Note Creation (only when JSON is valid)\r",
+              "// ===============================\r",
+              "if (jsonData) {\r",
+              "    pm.test(\"Note creation success is true\", function () {\r",
+              "        pm.expect(jsonData.success).to.eql(true);\r",
+              "    });\r",
+              "    pm.test(\"Message exists\", function () {\r",
+              "        pm.expect(jsonData.message).to.not.be.undefined;\r",
+              "    });\r",
+              "    if (jsonData.success) {\r",
+              "        pm.collectionVariables.set(\"createdNoteId\", jsonData.data.id);\r",
+              "        console.log(\"[Create Note] SUCCESS - Note created. createdNoteId saved:\", jsonData.data.id, \"(for Update/Delete)\");\r",
+              "        pm.collectionVariables.set(\"isCompleted\", \"false\");\r",
+              "    } else {\r",
+              "        console.warn(\"Note creation failed:\", jsonData.message);\r",
+              "    }\r",
+              "    if (!jsonData.success) {\r",
+              "        throw new Error(\"Note creation failed: \" + jsonData.message);\r",
+              "    }\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Performance Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Response time < \" + pm.collectionVariables.get(\"responseTimeLimit\") + \"ms\", function () {\r",
+              "    pm.expect(pm.response.responseTime).to.be.below(parseInt(pm.collectionVariables.get(\"responseTimeLimit\"), 10));\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Content-Type Header Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Content-Type is application/json\", function () {\r",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Custom Execution Time Tracking\r",
+              "// ===============================\r",
+              "let startTime = pm.variables.get(\"requestStartTime\");\r",
+              "if (startTime) {\r",
+              "    let totalTime = new Date().getTime() - startTime;\r",
+              "    console.log(\"[Create Note] Request completed in\", totalTime, \"ms\");\r",
+              "}\r",
+              "console.log(\"========================================\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          },
+          {
+            "key": "x-auth-token",
+            "value": "{{authToken}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "title",
+              "value": "{{noteTitle}}",
+              "type": "text",
+              "uuid": "4291d756-ca8a-4678-822d-f94bb9d4e705"
+            },
+            {
+              "key": "description",
+              "value": "{{noteDescription}}",
+              "type": "text",
+              "uuid": "db7536ab-96f7-41cd-9fbe-623808aafe2a"
+            },
+            {
+              "key": "category",
+              "value": "{{noteCategory}}",
+              "type": "text",
+              "uuid": "fd633665-20f9-4e08-bae8-5289765d49c7"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/notes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "notes"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Update User Note",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Update Note] Updating note with new title, description, category, completed...\");\r",
+              "console.log(\"[Update Note] Uses createdNoteId from Create Note and authToken from Login.\");\r",
+              "\r",
+              "if (!pm.collectionVariables.get(\"authToken\")) {\r",
+              "    console.warn(\"[Update Note] WARNING: authToken is missing! Run Login first.\");\r",
+              "}\r",
+              "if (!pm.collectionVariables.get(\"createdNoteId\")) {\r",
+              "    console.warn(\"[Update Note] WARNING: createdNoteId is missing! Run Create Note first.\");\r",
+              "}\r",
+              "\r",
+              "let random = Math.floor(Math.random() * 10000);\r",
+              "let randomCompleted = Math.random() < 0.5 ? true : false;\r",
+              "let categories = [\"Home\", \"Work\", \"Personal\"];\r",
+              "let randomCategory = categories[Math.floor(Math.random() * categories.length)];\r",
+              "\r",
+              "pm.collectionVariables.set(\"updateTitle\", \"Updated Note Title \" + random);\r",
+              "pm.collectionVariables.set(\"updateDescription\", \"Updated Description \" + random);\r",
+              "pm.collectionVariables.set(\"isCompleted\", String(randomCompleted));\r",
+              "pm.collectionVariables.set(\"updateCategory\", randomCategory);\r",
+              "\r",
+              "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+              "\r",
+              "console.log(\"[Update Note] Generated update data - Title:\", pm.collectionVariables.get(\"updateTitle\"), \"| Category:\", pm.collectionVariables.get(\"updateCategory\"), \"| Completed:\", pm.collectionVariables.get(\"isCompleted\"));\r",
+              "console.log(\"[Update Note] Sending PUT to\", pm.collectionVariables.get(\"baseUrl\"), \"/notes/\", pm.collectionVariables.get(\"createdNoteId\"));\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let jsonData;\r",
+              "try {\r",
+              "    jsonData = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.expect.fail(\"Response is not valid JSON: \" + (pm.response.text() || \"(empty)\"));\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Status Code Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Status code is 200\", function () {\r",
+              "    pm.response.to.have.status(200);\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Success Flag & Updated Note Data (only when JSON is valid)\r",
+              "// ===============================\r",
+              "if (jsonData) {\r",
+              "    pm.test(\"Note update success is true\", function () {\r",
+              "        pm.expect(jsonData.success).to.eql(true);\r",
+              "    });\r",
+              "    pm.test(\"Message exists\", function () {\r",
+              "        pm.expect(jsonData.message).to.not.be.undefined;\r",
+              "    });\r",
+              "    pm.test(\"Title updated correctly\", function () {\r",
+              "    pm.expect(jsonData.data.title)\r",
+              "        .to.eql(pm.collectionVariables.get(\"updateTitle\"));\r",
+              "    pm.collectionVariables.set(\"noteTitle\", pm.collectionVariables.get(\"updateTitle\"));\r",
+              "    console.log(\"[Update Note] Title validated and synced to noteTitle variable.\");\r",
+              "    \r",
+              "});\r",
+              "\r",
+              "pm.test(\"Description updated correctly\", function () {\r",
+              "    pm.expect(jsonData.data.description)\r",
+              "        .to.eql(pm.collectionVariables.get(\"updateDescription\"));\r",
+              "    pm.collectionVariables.set(\"noteDescription\", pm.collectionVariables.get(\"updateDescription\"));\r",
+              "    console.log(\"[Update Note] Description validated and synced to noteDescription variable.\");\r",
+              "    \r",
+              "});\r",
+              "\r",
+              "pm.test(\"Category updated correctly\", function () {\r",
+              "    pm.expect(jsonData.data.category)\r",
+              "        .to.eql(pm.collectionVariables.get(\"updateCategory\"));\r",
+              "    pm.collectionVariables.set(\"noteCategory\", pm.collectionVariables.get(\"updateCategory\"));\r",
+              "    console.log(\"[Update Note] Category validated and synced to noteCategory variable.\");\r",
+              "    \r",
+              "});\r",
+              "\r",
+              "pm.test(\"Completed updated correctly\", function () {\r",
+              "    pm.expect(String(jsonData.data.completed)).to.eql(pm.collectionVariables.get(\"isCompleted\"));\r",
+              "});\r",
+              "    if (!jsonData.success) {\r",
+              "        throw new Error(\"Note update failed: \" + jsonData.message);\r",
+              "    }\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Performance Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Response time < \" + pm.collectionVariables.get(\"responseTimeLimit\") + \"ms\", function () {\r",
+              "    pm.expect(pm.response.responseTime).to.be.below(parseInt(pm.collectionVariables.get(\"responseTimeLimit\"), 10));\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Content-Type Header Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Content-Type is application/json\", function () {\r",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Custom Execution Time Tracking\r",
+              "// ===============================\r",
+              "let startTime = pm.variables.get(\"requestStartTime\");\r",
+              "if (startTime) {\r",
+              "    let totalTime = new Date().getTime() - startTime;\r",
+              "    console.log(\"[Update Note] SUCCESS - All fields validated. Request completed in\", totalTime, \"ms\");\r",
+              "}\r",
+              "console.log(\"========================================\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          },
+          {
+            "key": "x-auth-token",
+            "value": "{{authToken}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "title",
+              "value": "{{updateTitle}}",
+              "type": "text",
+              "uuid": "a33c6ec9-160e-41a4-aebf-8b9b6d4d2f90"
+            },
+            {
+              "key": "description",
+              "value": "{{updateDescription}}",
+              "type": "text",
+              "uuid": "dc4629c2-64e6-44f1-8683-83eeffe097e2"
+            },
+            {
+              "key": "completed",
+              "value": "{{isCompleted}}",
+              "type": "text",
+              "uuid": "30f66ff1-3c71-4ac1-b02c-0e569696fab4"
+            },
+            {
+              "key": "category",
+              "value": "{{updateCategory}}",
+              "type": "text",
+              "uuid": "ba8a2a63-2da9-48b3-8783-caaa0e027a71"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/notes/{{createdNoteId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "notes",
+            "{{createdNoteId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Delete User Note",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Delete Note] Sending delete request for the note created earlier...\");\r",
+              "console.log(\"[Delete Note] Uses createdNoteId from Create Note and authToken from Login.\");\r",
+              "\r",
+              "if (!pm.collectionVariables.get(\"authToken\")) {\r",
+              "    console.warn(\"[Delete Note] WARNING: authToken is missing! Run Login first.\");\r",
+              "}\r",
+              "if (!pm.collectionVariables.get(\"createdNoteId\")) {\r",
+              "    console.warn(\"[Delete Note] WARNING: createdNoteId is missing! Run Create Note first.\");\r",
+              "}\r",
+              "\r",
+              "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+              "\r",
+              "console.log(\"[Delete Note] Deleting Note ID:\", pm.collectionVariables.get(\"createdNoteId\"));\r",
+              "console.log(\"[Delete Note] Sending DELETE to\", pm.collectionVariables.get(\"baseUrl\"), \"/notes/\", pm.collectionVariables.get(\"createdNoteId\"));\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "let jsonData;\r",
+              "try {\r",
+              "    jsonData = pm.response.json();\r",
+              "} catch (e) {\r",
+              "    pm.expect.fail(\"Response is not valid JSON: \" + (pm.response.text() || \"(empty)\"));\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Status Code Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Status code is 200\", function () {\r",
+              "    pm.response.to.have.status(200);\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Success Flag & Message (only when JSON is valid)\r",
+              "// ===============================\r",
+              "if (jsonData) {\r",
+              "    pm.test(\"Note delete success is true\", function () {\r",
+              "        pm.expect(jsonData.success).to.eql(true);\r",
+              "    });\r",
+              "    pm.test(\"Message exists\", function () {\r",
+              "        pm.expect(jsonData.message).to.not.be.undefined;\r",
+              "    });\r",
+              "    if (jsonData.success) {\r",
+              "        console.log(\"[Delete Note] SUCCESS - Note removed. Notes flow complete.\");\r",
+              "    } else {\r",
+              "        console.warn(\"Note delete failed:\", jsonData.message);\r",
+              "    }\r",
+              "    if (!jsonData.success) {\r",
+              "        throw new Error(\"Note delete failed: \" + jsonData.message);\r",
+              "    }\r",
+              "}\r",
+              "\r",
+              "// ===============================\r",
+              "// Performance Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Response time < \" + pm.collectionVariables.get(\"responseTimeLimit\") + \"ms\", function () {\r",
+              "    pm.expect(pm.response.responseTime).to.be.below(parseInt(pm.collectionVariables.get(\"responseTimeLimit\"), 10));\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Content-Type Header Validation\r",
+              "// ===============================\r",
+              "pm.test(\"Content-Type is application/json\", function () {\r",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\"))\r",
+              "        .to.include(\"application/json\");\r",
+              "});\r",
+              "\r",
+              "// ===============================\r",
+              "// Custom Execution Time Tracking\r",
+              "// ===============================\r",
+              "let startTime = pm.variables.get(\"requestStartTime\");\r",
+              "if (startTime) {\r",
+              "    let totalTime = new Date().getTime() - startTime;\r",
+              "    console.log(\"[Delete Note] Request completed in\", totalTime, \"ms\");\r",
+              "}\r",
+              "console.log(\"========================================\");\r",
+              "console.log(\"[Collection] All requests in this run completed. Check test results above.\");\r",
+              ""
+            ],
+            "type": "text/javascript",
+            "packages": {},
+            "requests": {}
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "x-auth-token",
+            "value": "{{authToken}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/notes/{{createdNoteId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "notes",
+            "{{createdNoteId}}"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          "// Collection-level: set request start time and log current request\r",
+          "pm.variables.set(\"requestStartTime\", new Date().getTime());\r",
+          "if (pm.info && pm.info.requestName) {\r",
+          "    console.log(\"[Collection] Running request:\", pm.info.requestName);\r",
+          "}\r",
+          "if (!pm.info.requestName || pm.info.requestName !== \"Health Check\") {\r",
+          "    if (!pm.collectionVariables.get(\"baseUrl\")) {\r",
+          "        console.warn(\"[Collection] WARNING: Set collection variable baseUrl (e.g. https://practice.expandtesting.com/notes/api)\");\r",
+          "    }\r",
+          "}\r"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "packages": {},
+        "requests": {},
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://practice.expandtesting.com/notes/api"
+    },
+    {
+      "key": "responseTimeLimit",
+      "value": "1500"
+    },
+    {
+      "key": "responseTimeLimitHealth",
+      "value": "1000"
+    },
+    {
+      "key": "authToken",
+      "value": ""
+    },
+    {
+      "key": "userName",
+      "value": ""
+    },
+    {
+      "key": "userEmail",
+      "value": ""
+    },
+    {
+      "key": "userPassword",
+      "value": ""
+    },
+    {
+      "key": "createdUserId",
+      "value": ""
+    },
+    {
+      "key": "newUserPassword",
+      "value": ""
+    },
+    {
+      "key": "noteTitle",
+      "value": ""
+    },
+    {
+      "key": "noteDescription",
+      "value": ""
+    },
+    {
+      "key": "noteCategory",
+      "value": ""
+    },
+    {
+      "key": "createdNoteId",
+      "value": ""
+    },
+    {
+      "key": "updateTitle",
+      "value": ""
+    },
+    {
+      "key": "updateDescription",
+      "value": ""
+    },
+    {
+      "key": "isCompleted",
+      "value": ""
+    },
+    {
+      "key": "updateCategory",
+      "value": "",
+      "type": "default"
+    }
+  ]
+}
